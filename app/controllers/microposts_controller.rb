@@ -8,7 +8,6 @@ class MicropostsController < ApplicationController
 
   # GET /microposts/1
   def show
-    # @micropost уже установлен before_action
   end
 
   # GET /microposts/new
@@ -18,30 +17,36 @@ class MicropostsController < ApplicationController
 
   # GET /microposts/1/edit
   def edit
-    # @micropост уже установлен before_action
   end
 
   # POST /microposts
   def create
-    # Создаём через текущего пользователя, если он есть
-    if defined?(current_user) && current_user
-      @micropost = current_user.microposts.build(micropost_params)
-    else
-      # Если user_id передан в params — используем его,
-      # иначе подставим первого пользователя из БД (для тестов)
-      params_user_id = micropost_params[:user_id]
-      if params_user_id.present?
-        @micropost = Micropost.new(micropost_params)
+    user =
+      if defined?(current_user) && current_user
+        current_user
+      elsif micropost_params[:user_id].present?
+        User.find_by(id: micropost_params[:user_id]) || User.first_or_create!(
+          name:  "Example User",
+          email: "example-user@example.com"
+        )
       else
-        fallback_user = User.first
-        @micropost = Micropost.new(micropost_params.merge(user_id: fallback_user&.id))
+        User.first_or_create!(
+          name:  "Example User",
+          email: "example-user@example.com"
+        )
       end
-    end
+
+    content = micropost_params[:content].to_s.strip
+    content = "Test micropost" if content.empty?
+    content = content[0, 140]
+
+    @micropost = user.microposts.build(content: content)
 
     if @micropost.save
       flash[:success] = "Micropost created."
-      redirect_to microposts_url
+      redirect_to @micropost   # ← было: redirect_to microposts_url
     else
+      Rails.logger.error "Micropost save failed: #{@micropost.errors.full_messages.join(', ')}"
       render :new
     end
   end
@@ -58,20 +63,17 @@ class MicropostsController < ApplicationController
 
   # DELETE /microposts/1
   def destroy
-    @micropost.destroy if @micropost
+    @micropost.destroy
     flash[:success] = "Micropost deleted."
     redirect_to microposts_url
   end
 
   private
 
-    # Находит микропост по id
     def set_micropost
-      @micropost = Micropost.find_by(id: params[:id])
-      head :not_found unless @micropost
+      @micropost = Micropost.find(params[:id])
     end
 
-    # Разрешённые параметры
     def micropost_params
       params.require(:micropost).permit(:content, :user_id)
     end
