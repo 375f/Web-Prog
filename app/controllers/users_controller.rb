@@ -63,8 +63,10 @@ class UsersController < ApplicationController
       @user = User.find(params.expect(:id))
     end
 
-    # Only allow a list of trusted parameters through.
+  private
+
     def user_params
-      params.expect(user: [ :name, :email ])
+      params.require(:user).permit(:name, :email, :password, :password_confirmation)
     end
+  
 end
